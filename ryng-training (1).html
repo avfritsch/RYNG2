@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Ryng</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0f;--surface:#13131a;--surface2:#1c1c27;
+  --accent-work:#00e5a0;--accent-work-dark:#00b87a;--accent-pause:#ff6b35;--accent-round:#6c8bff;
+  --accent-warmup:#f5c542;--bg-warmup:#1a1708;
+  --text:#f0f0f8;--text-dim:#6b6b80;--border:#2a2a3a;
+  --bg-work:#071f17;--bg-pause:#1f1008;--bg-round:#0c1028;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100dvh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;}
+.screen{display:none;width:100%;min-height:100dvh;flex-direction:column;align-items:center;}
+.screen.active{display:flex;}
+.nav-icon-btn{background:none;border:none;color:var(--text-dim);cursor:pointer;padding:8px;border-radius:10px;display:flex;align-items:center;justify-content:center;}
+.nav-icon-btn:active{color:var(--text);}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:flex-end;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:28px 24px 48px;width:100%;display:flex;flex-direction:column;gap:16px;}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;}
+.modal input{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;color:var(--text);font-size:16px;font-family:'DM Sans',sans-serif;outline:none;width:100%;}
+.modal input:focus{border-color:var(--accent-work);}
+.modal-btns{display:flex;gap:12px;}
+.modal-btn{flex:1;padding:16px;border:none;border-radius:14px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;cursor:pointer;}
+.modal-save{background:var(--accent-work);color:#0a0a0f;}
+.modal-cancel{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+
+/* CONFIG */
+#config-screen{padding:0 24px 32px;gap:0;}
+.app-header{width:100%;display:flex;justify-content:space-between;align-items:center;padding:52px 0 16px;}
+.app-header-left{display:flex;align-items:stretch;gap:10px;}
+.app-header-right{display:flex;align-items:center;gap:8px;}
+.app-title{font-family:'Bebas Neue',sans-serif;font-size:42px;letter-spacing:4px;line-height:1;background:linear-gradient(135deg,var(--accent-work),var(--accent-round));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.app-subtitle-stack{display:flex;flex-direction:column;justify-content:space-between;}
+.app-subtitle-stack span{font-size:10px;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;font-weight:600;line-height:1;}
+.preset-bar{width:100%;display:flex;gap:8px;margin-bottom:16px;align-items:center;}
+.preset-scroll{display:flex;gap:8px;overflow-x:auto;flex:1;padding-bottom:2px;scrollbar-width:none;}
+.preset-scroll::-webkit-scrollbar{display:none;}
+.preset-chip{flex-shrink:0;padding:8px 14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;font-size:13px;cursor:pointer;white-space:nowrap;}
+.preset-chip.selected{border-color:var(--accent-work);color:var(--accent-work);}
+.preset-chip-del{font-size:11px;color:var(--text-dim);margin-left:6px;padding:2px 4px;border-radius:6px;cursor:pointer;}
+.preset-chip-del:active{background:var(--border);}
+.save-preset-btn{flex-shrink:0;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;font-size:13px;color:var(--text-dim);cursor:pointer;white-space:nowrap;}
+.config-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:24px;width:100%;margin-bottom:16px;}
+.config-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.config-row:last-child{margin-bottom:0;}
+.config-label{display:flex;flex-direction:column;gap:2px;}
+.config-label span:first-child{font-size:15px;font-weight:500;}
+.label-work{color:var(--accent-work) !important;}
+.label-pause{color:var(--accent-pause) !important;}
+.label-round{color:var(--accent-round) !important;}
+.config-label span:last-child{font-size:12px;color:var(--text-dim);}
+.stepper{display:flex;align-items:center;background:var(--surface2);border-radius:12px;overflow:hidden;}
+.stepper button{background:none;border:none;color:var(--text);font-size:22px;width:44px;height:44px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.stepper button:active{background:var(--border);}
+.stepper-value{font-family:'Bebas Neue',sans-serif;font-size:24px;min-width:52px;text-align:center;letter-spacing:1px;}
+
+/* Station rows with per-station times */
+.stations-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:20px;width:100%;margin-bottom:16px;}
+.stations-card-title{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:12px;}
+.station-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.station-row:last-child{margin-bottom:0;}
+.station-num{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--text-dim);min-width:24px;text-align:center;flex-shrink:0;}
+.station-name-input{flex:1;min-width:0;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;outline:none;}
+.station-name-input:focus{border-color:var(--accent-work);}
+.station-name-input::placeholder{color:var(--text-dim);}
+.station-time-group{display:flex;align-items:center;gap:4px;flex-shrink:0;}
+.station-time-btn{background:none;border:none;color:var(--text-dim);font-size:16px;width:28px;height:28px;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:6px;}
+.station-time-btn:active{background:var(--border);color:var(--text);}
+.station-time-val{font-family:'Bebas Neue',sans-serif;font-size:16px;min-width:32px;text-align:center;letter-spacing:1px;}
+.station-time-val.work-val{color:var(--accent-work);}
+.station-time-val.pause-val{color:var(--accent-pause);}
+.station-time-sep{color:var(--text-dim);font-size:11px;margin:0 1px;}
+.warmup-tag{font-size:9px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--accent-warmup);background:rgba(245,197,66,0.12);padding:2px 6px;border-radius:5px;flex-shrink:0;}
+
+.total-time-box{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px 24px;margin-top:16px;background:var(--surface);border:1px solid var(--border);border-radius:16px;}
+.total-time-label{font-size:13px;color:var(--text-dim);letter-spacing:1px;}
+.total-time-value{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:2px;background:linear-gradient(135deg,var(--accent-work),var(--accent-round));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.start-btn{margin-top:16px;margin-bottom:16px;width:100%;padding:20px;background:linear-gradient(135deg,var(--accent-work),var(--accent-work-dark));border:none;border-radius:18px;font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:3px;color:#0a0a0f;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;}
+.start-btn:active{transform:scale(0.97);opacity:0.9;}
+.play-icon{width:22px;height:22px;flex-shrink:0;}
+.browse-btn{width:100%;padding:16px;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:16px;}
+.browse-btn:active{border-color:var(--accent-work);color:var(--accent-work);}
+.browse-btn svg{width:20px;height:20px;flex-shrink:0;}
+
+/* TIMER */
+#timer-screen{padding:0;position:relative;justify-content:flex-start;transition:background-color 0.6s ease;}
+.timer-header{width:100%;display:flex;justify-content:space-between;align-items:flex-start;padding:52px 24px 8px;}
+.total-badge{display:flex;flex-direction:column;align-items:center;}
+.total-badge-label{font-size:11px;color:var(--text);letter-spacing:2px;text-transform:uppercase;font-weight:600;}
+.total-badge-value{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:2px;line-height:1;color:var(--text-dim);}
+.round-badge,.station-badge{display:flex;flex-direction:column;}
+.round-badge{align-items:flex-start;}.station-badge{align-items:flex-end;}
+.round-label,.station-label{font-size:11px;color:var(--text);letter-spacing:2px;text-transform:uppercase;font-weight:600;}
+.round-value,.station-value{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:2px;line-height:1;}
+.phase-label-above{font-size:15px;letter-spacing:3px;text-transform:uppercase;text-align:center;font-weight:600;line-height:1.3;padding:8px 24px 4px;width:100%;max-width:360px;margin:0 auto;word-break:break-word;}
+.warmup-badge{display:inline-block;font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:3px 10px;border-radius:10px;margin-bottom:2px;}
+.warmup-badge.is-warmup{background:rgba(245,197,66,0.15);color:var(--accent-warmup);}
+.warmup-badge.is-strength{background:rgba(0,229,160,0.1);color:var(--accent-work);}
+.circle-container{position:relative;width:min(280px,72vw);height:min(280px,72vw);margin:0 auto;flex-shrink:0;}
+#timer-svg{width:100%;height:100%;}
+.timer-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+.countdown{font-family:'Bebas Neue',sans-serif;font-size:160px;letter-spacing:-4px;line-height:1;}
+.countdown.blink{animation:blink-anim 0.5s ease-in-out infinite;}
+@keyframes blink-anim{0%,100%{opacity:1}50%{opacity:0.15}}
+
+/* Howto area — improved contrast & size */
+.timer-howto{width:100%;padding:6px 24px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;flex:1;min-height:0;}
+.timer-howto-text{font-size:16px;line-height:1.6;color:#d0d0e0;max-width:520px;max-height:140px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;padding:0 4px;}
+.timer-howto-text::-webkit-scrollbar{width:3px;}
+.timer-howto-text::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.timer-howto-text strong{color:#fff;font-weight:600;}
+
+.nav-row{display:flex;align-items:center;gap:16px;width:100%;}
+.nav-btn{flex:1;padding:14px;border-radius:16px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;}
+.nav-btn:active{background:var(--border);transform:scale(0.96);}
+.nav-btn svg{flex-shrink:0;}
+.timer-bottom{margin-top:auto;width:100%;display:flex;flex-direction:column;gap:8px;padding:0 24px 40px;}
+.timer-controls{display:flex;gap:16px;width:100%;}
+.ctrl-btn{flex:1;padding:18px;border:none;border-radius:16px;font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}
+.ctrl-btn:active{transform:scale(0.96);opacity:0.85;}
+.ctrl-btn svg{flex-shrink:0;}
+#pause-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);flex:3;}
+#stop-btn{background:none;color:#ff5555;border:1px solid #3a2020;flex:1;font-size:16px;}
+#stop-btn svg{fill:#ff5555;}
+
+/* DONE */
+#done-screen{justify-content:center;align-items:center;padding:48px 24px;gap:16px;text-align:center;}
+.done-icon-wrap{margin-bottom:8px;}
+.done-title{font-family:'Bebas Neue',sans-serif;font-size:52px;letter-spacing:4px;background:linear-gradient(135deg,var(--accent-work),var(--accent-round));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.done-sub{color:var(--text-dim);font-size:16px;margin-bottom:16px;}
+.done-stats{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:24px;width:100%;display:flex;justify-content:space-around;margin-bottom:24px;}
+.stat{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.stat-num{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:2px;}
+.stat-label{font-size:11px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;}
+.again-btn{width:100%;padding:20px;background:linear-gradient(135deg,var(--accent-work),var(--accent-work-dark));border:none;border-radius:18px;font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;color:#0a0a0f;cursor:pointer;}
+
+/* WORKOUT BROWSER */
+#workout-screen{padding:0 24px 32px;gap:0;}
+.wo-back{background:none;border:none;color:var(--text-dim);font-size:15px;cursor:pointer;padding:52px 0 16px;display:flex;align-items:center;gap:6px;}
+.wo-back:active{color:var(--text);}
+.wo-title{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:3px;margin-bottom:4px;background:linear-gradient(135deg,var(--accent-work),var(--accent-round));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.wo-sub{font-size:13px;color:var(--text-dim);letter-spacing:1px;margin-bottom:20px;}
+.wo-day-tabs{display:flex;gap:8px;margin-bottom:20px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;}
+.wo-day-tabs::-webkit-scrollbar{display:none;}
+.wo-day-tab{flex-shrink:0;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:10px 18px;color:var(--text-dim);font-size:13px;font-weight:500;cursor:pointer;text-align:center;min-width:90px;}
+.wo-day-tab.active{background:rgba(0,229,160,0.08);border-color:var(--accent-work);color:var(--accent-work);}
+.wo-day-tab .dtl{display:block;font-weight:700;font-size:15px;margin-bottom:2px;font-family:'Bebas Neue',sans-serif;letter-spacing:1px;}
+.wo-day-tab .dts{display:block;font-size:11px;opacity:0.7;}
+.wo-phase-label{display:flex;align-items:center;gap:10px;margin:20px 0 10px;}
+.wo-phase-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.wo-phase-dot.warmup{background:var(--accent-warmup);}
+.wo-phase-dot.strength{background:var(--accent-work);}
+.wo-phase-label h3{font-size:15px;font-weight:700;}
+.wo-phase-label .wo-phase-time{font-family:'Bebas Neue',sans-serif;font-size:14px;color:var(--text-dim);margin-left:auto;letter-spacing:1px;}
+.wo-list{display:flex;flex-direction:column;gap:8px;}
+.wo-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;}
+.wo-card-header{padding:14px 16px;display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:12px;cursor:pointer;user-select:none;}
+.wo-card-num{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--text-dim);text-align:center;width:32px;height:32px;line-height:32px;border-radius:8px;background:var(--surface2);}
+.wo-card-info .wo-card-name{font-weight:600;font-size:14px;margin-bottom:2px;}
+.wo-card-info .wo-card-detail{font-size:12px;color:var(--text-dim);}
+.wo-card-info .wo-card-muscle{display:inline-block;font-size:10px;font-weight:600;color:var(--accent-work);background:rgba(0,229,160,0.1);padding:2px 8px;border-radius:6px;margin-top:3px;text-transform:uppercase;letter-spacing:0.5px;}
+.wo-card-right{display:flex;align-items:center;gap:8px;}
+.wo-card-time{font-family:'Bebas Neue',sans-serif;font-size:14px;color:var(--text-dim);white-space:nowrap;letter-spacing:1px;}
+.wo-expand{width:18px;height:18px;color:var(--text-dim);transition:transform 0.25s ease;flex-shrink:0;}
+.wo-card.open .wo-expand{transform:rotate(180deg);}
+.wo-card-desc{max-height:0;overflow:hidden;transition:max-height 0.3s ease,padding 0.3s ease;padding:0 16px 0 60px;}
+.wo-card.open .wo-card-desc{max-height:400px;padding:0 16px 14px 60px;}
+.wo-card-desc-inner{font-size:13px;line-height:1.7;color:var(--text-dim);border-top:1px solid var(--border);padding-top:10px;}
+.wo-card-desc-inner strong{color:var(--text);font-weight:600;}
+.wo-load-btn{margin-top:20px;width:100%;padding:18px;background:linear-gradient(135deg,var(--accent-work),var(--accent-work-dark));border:none;border-radius:18px;font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;color:#0a0a0f;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;}
+.wo-load-btn:active{transform:scale(0.97);}
+.wo-load-btn svg{width:20px;height:20px;}
+.wo-round-info{text-align:center;font-family:'Bebas Neue',sans-serif;font-size:14px;color:var(--text-dim);padding:10px;background:var(--surface);border:1px dashed var(--border);border-radius:12px;margin-top:8px;letter-spacing:1px;}
+.wo-notes{margin-top:20px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px 18px;}
+.wo-notes h4{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px;font-family:'Bebas Neue',sans-serif;font-weight:400;}
+.wo-notes p{font-size:13px;line-height:1.65;color:var(--text-dim);}
+
+/* INFO */
+#info-screen{padding:0 24px 48px;align-items:flex-start;}
+.info-back{background:none;border:none;color:var(--text-dim);font-size:15px;cursor:pointer;padding:52px 0 24px;display:flex;align-items:center;gap:6px;}
+.info-back:active{color:var(--text);}
+.info-title{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:3px;margin-bottom:6px;background:linear-gradient(135deg,var(--accent-work),var(--accent-round));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.info-sub{font-size:13px;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:28px;}
+.info-section{margin-bottom:28px;width:100%;}
+.info-section-title{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);font-weight:600;margin-bottom:12px;}
+.info-text{font-size:15px;line-height:1.7;color:var(--text);opacity:0.85;}
+.confirm-text{font-size:15px;color:var(--text-dim);line-height:1.5;}
+
+@media(max-width:500px){
+  .wo-card-desc{padding-left:16px !important;}.wo-card.open .wo-card-desc{padding-left:16px !important;}
+  .circle-container{width:min(240px,66vw);height:min(240px,66vw);}
+  .countdown{font-size:120px;}
+  .timer-howto-text{font-size:15px;max-height:120px;}
+  .station-name-input{min-width:80px;}
+}
+</style>
+</head>
+<body>
+
+<!-- CONFIG -->
+<div id="config-screen" class="screen active">
+  <div class="app-header">
+    <div class="app-header-left"><div class="app-title">Ryng</div><div class="app-subtitle-stack"><span>Circuit</span><span>Training</span><span>Timer</span></div></div>
+    <div class="app-header-right">
+      <button class="nav-icon-btn" id="info-btn" title="Info"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+    </div>
+  </div>
+  <button class="browse-btn" id="browse-workouts-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>TRAININGSPLAN</button>
+  <div class="preset-bar">
+    <div class="preset-scroll" id="preset-scroll"><div style="font-size:13px;color:var(--text-dim);padding:8px 0;white-space:nowrap">Keine Presets gespeichert</div></div>
+    <button class="save-preset-btn" id="save-preset-btn">＋ Speichern</button>
+  </div>
+  <div class="modal-overlay" id="save-modal"><div class="modal"><div class="modal-title">Preset speichern</div><input type="text" id="preset-name-input" placeholder="Name (z.B. Morgen-Workout)" maxlength="30"/><div class="modal-btns"><button class="modal-btn modal-cancel" id="save-cancel-btn">Abbrechen</button><button class="modal-btn modal-save" id="save-confirm-btn">Speichern</button></div></div></div>
+  <div class="config-card">
+    <div class="config-row"><div class="config-label"><span>Runden</span><span>Wie viele Runden?</span></div><div class="stepper" data-cfg="rounds"><button class="stepper-dec">−</button><div class="stepper-value" id="val-rounds">1</div><button class="stepper-inc">+</button></div></div>
+    <div class="config-row"><div class="config-label"><span>Stationen</span><span>Übungen pro Runde</span></div><div class="stepper" data-cfg="stations"><button class="stepper-dec">−</button><div class="stepper-value" id="val-stations">6</div><button class="stepper-inc">+</button></div></div>
+    <div class="config-row"><div class="config-label"><span class="label-round">Rundenpause</span><span>Zwischen Runden</span></div><div class="stepper" data-cfg="roundPause" data-step="5"><button class="stepper-dec">−</button><div class="stepper-value" id="val-roundPause">60</div><button class="stepper-inc">+</button></div></div>
+  </div>
+  <div class="stations-card">
+    <div class="stations-card-title">Stationen <span style="color:var(--text-dim);font-size:9px;margin-left:4px">Name · Ausführung · Pause</span></div>
+    <div id="station-inputs"></div>
+  </div>
+  <div class="total-time-box"><span class="total-time-label">Geschätzte Dauer</span><span class="total-time-value" id="config-total-value">—</span></div>
+  <button class="start-btn" id="start-btn"><svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>STARTEN</button>
+</div>
+
+<!-- CONFIRM -->
+<div class="modal-overlay" id="confirm-modal"><div class="modal" style="gap:12px"><div class="modal-title">Training beenden?</div><div class="confirm-text">Dein Fortschritt geht verloren.</div><div class="modal-btns"><button class="modal-btn modal-cancel" id="confirm-cancel-btn">Weiter trainieren</button><button class="modal-btn" id="confirm-stop-btn" style="background:#ff5555;color:#fff">Beenden</button></div></div></div>
+
+<!-- TIMER -->
+<div id="timer-screen" class="screen">
+  <div class="timer-header">
+    <div class="round-badge"><span class="round-label">Runde</span><span class="round-value" id="round-display">1 / 1</span></div>
+    <div class="total-badge"><span class="total-badge-label">Dauer</span><span class="total-badge-value" id="total-time-display">0:00</span></div>
+    <div class="station-badge"><span class="station-label">Station</span><span class="station-value" id="station-display">1 / 6</span></div>
+  </div>
+  <div id="timer-phase-badge"></div>
+  <div class="phase-label-above" id="phase-label">AUSFÜHRUNG</div>
+  <div class="circle-container"><svg id="timer-svg" viewBox="0 0 200 200"></svg><div class="timer-center"><div class="countdown" id="countdown">45</div></div></div>
+  <div class="timer-howto"><div class="timer-howto-text" id="timer-howto-text"></div></div>
+  <div class="timer-bottom">
+    <div class="nav-row">
+      <button class="nav-btn" id="skip-back-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,18 9,12 15,6"/></svg>ZURÜCK</button>
+      <button class="nav-btn" id="skip-fwd-btn">WEITER<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,6 15,12 9,18"/></svg></button>
+    </div>
+    <div class="timer-controls">
+      <button class="ctrl-btn" id="pause-btn"><svg class="pause-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg><svg class="play-icon-btn" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none"><polygon points="6,4 20,12 6,20"/></svg><span class="pause-btn-text">PAUSE</span></button>
+      <button class="ctrl-btn" id="stop-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>STOP</button>
+    </div>
+  </div>
+</div>
+
+<!-- DONE -->
+<div id="done-screen" class="screen">
+  <div class="done-icon-wrap"><svg width="80" height="80" viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="38" stroke="#00e5a0" stroke-width="2" opacity="0.3"/><circle cx="40" cy="40" r="28" fill="#00e5a020"/><polyline points="24,40 35,52 56,28" stroke="#00e5a0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+  <div class="done-title">Fertig!</div>
+  <div class="done-sub">Training abgeschlossen</div>
+  <div class="done-stats"><div class="stat"><span class="stat-num" id="done-rounds">—</span><span class="stat-label">Runden</span></div><div class="stat"><span class="stat-num" id="done-stations">—</span><span class="stat-label">Stationen</span></div><div class="stat"><span class="stat-num" id="done-time">—</span><span class="stat-label">Dauer</span></div></div>
+  <button class="again-btn" id="again-btn">↺  NOCHMAL</button>
+</div>
+
+<!-- WORKOUT BROWSER -->
+<div id="workout-screen" class="screen">
+  <button class="wo-back" id="wo-back-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15,18 9,12 15,6"/></svg>Zurück</button>
+  <div class="wo-title">TRAININGSPLAN</div>
+  <div class="wo-sub">45 Min · Push / Pull / Beine / Ganzkörper</div>
+  <div class="wo-day-tabs" id="wo-day-tabs"></div>
+  <div id="wo-content"></div>
+</div>
+
+<!-- INFO -->
+<div id="info-screen" class="screen">
+  <button class="info-back" id="info-back-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15,18 9,12 15,6"/></svg>Zurück</button>
+  <div class="info-title">Ryng</div>
+  <div class="info-sub">Über diese App</div>
+  <div class="info-section"><div class="info-section-title">Die Idee</div><div class="info-text">Ryng wurde entwickelt für Zirkeltraining — eine Trainingsform bei der mehrere Übungen nacheinander in Runden absolviert werden. Die App visualisiert deine gesamte Einheit als Kreis, damit du jederzeit weißt wo du stehst. Jede Station kann individuelle Ausführungs- und Pausenzeiten haben.</div></div>
+  <div class="info-section"><div class="info-section-title">Tipp</div><div class="info-text">Füge diese Seite in Safari zum Home-Bildschirm hinzu: Teilen → "Zum Home-Bildschirm".</div></div>
+</div>
+
+<script>
+// ═══════════ TRAINING DATA ═══════════
+const WORKOUTS=[
+{id:"A",label:"Tag A",focus:"Push",rounds:3,work:45,pause:15,roundPause:60,warmupPause:10,
+warmup:[
+{name:"Laufband / Ruderergometer",detail:"Moderates Tempo",time:"5 Min",sec:300,muscle:"Cardio",howto:"Lockeres Tempo, Puls auf 120–130 bpm. Laufband: Steigung 2–3 %. Rudern: Beine → Rücken → Arme."},
+{name:"Schulterkreisen mit Band",detail:"Vorwärts & rückwärts",time:"1 Min",sec:60,muscle:"Schultern",howto:"Widerstandsband mit weitem Griff. Arme gestreckt über Kopf und hinter Rücken. 10× vorwärts, 10× rückwärts."},
+{name:"Cat-Cow + Thoracic Rotation",detail:"Kontrolliert",time:"2 Min",sec:120,muscle:"Wirbelsäule",howto:"<strong>Cat-Cow:</strong> Vierfüßlerstand. Einatmen → Brust senken. Ausatmen → Rücken rund. 8–10 Wdh.<br><strong>Thoracic Rotation:</strong> Hand hinter Kopf, Ellbogen zum Boden, dann weit öffnen. 6× je Seite."},
+{name:"Band Pull-Aparts",detail:"Schulterblätter zusammen",time:"1 Min",sec:60,muscle:"Oberer Rücken",howto:"Band auf Schulterhöhe, Arme gestreckt. Auseinanderziehen bis Band die Brust berührt. 1 s halten. 15–20 Wdh."},
+{name:"Inchworms + Push-Up",detail:"Dynamisch dehnen",time:"2 Min",sec:120,muscle:"Ganzkörper",howto:"Aus dem Stand Hände zum Boden, nach vorne in Liegestützposition. Push-Up, zurück zu Füßen, aufrichten. 6–8 Wdh."},
+{name:"Goblet Squat Hold",detail:"Leichte KH, Tiefposition",time:"2 Min",sec:120,muscle:"Hüfte",howto:"Leichte KH (8–12 kg) vor Brust. Tiefe Kniebeuge, Ellbogen drücken Knie nach außen. 20–30 s halten, 3–4×."},
+{name:"Wrist Stretches",detail:"Kreise und Beugung",time:"1 Min",sec:60,muscle:"Unterarme",howto:"Arm strecken, Finger sanft dehnen (je 15 s pro Richtung). Handgelenke kreisen."}],
+exercises:[
+{name:"KH-Bankdrücken",detail:"Flach, kontrolliert",muscle:"Brust",howto:"Flachbank, je eine KH. Schulterblätter zusammen, Oberarme 45° zum Körper. 2 s runter, 1 s hoch."},
+{name:"KH-Schulterdrücken",detail:"Sitzend",muscle:"Schultern",howto:"Sitzend, Rückenlehne ~85°. KH auf Schulterhöhe, nach oben drücken. Core anspannen."},
+{name:"Dips",detail:"Gerät oder Bank",muscle:"Trizeps / Brust",howto:"<strong>Gerät:</strong> Oberkörper vorbeugen, bis Oberarme parallel. <strong>Bank:</strong> Hände hinter Körper, Ellbogen bis 90°."},
+{name:"Kabelzug Seitheben",detail:"Einarmig",muscle:"Seitl. Schulter",howto:"Seitlich zum Kabelzug, unterer Anschlag. Arm mit leichter Beugung bis Schulterhöhe. Kein Schwung."},
+{name:"Trizeps Pushdown",detail:"Seil oder Stange",muscle:"Trizeps",howto:"Oberer Anschlag. Oberarme fixiert. Unterarme runterdrücken, beim Seil Enden auseinanderziehen."},
+{name:"Liegestütz-Variation",detail:"Eng oder erhöht",muscle:"Brust / Trizeps",howto:"<strong>Eng:</strong> Hände enger → Trizeps. <strong>Erhöht:</strong> Füße auf Bank → obere Brust. Bis Muskelversagen in 45 s."}]},
+{id:"B",label:"Tag B",focus:"Pull",rounds:3,work:45,pause:15,roundPause:60,warmupPause:10,
+warmup:[
+{name:"Ruderergometer / Crosstrainer",detail:"Moderates Tempo",time:"5 Min",sec:300,muscle:"Cardio",howto:"Puls 120–130 bpm. Rudern: Beine → Rücken → Arme. Crosstrainer: aktiv ziehen."},
+{name:"Band Dislocates",detail:"Weiter Griff",time:"1 Min",sec:60,muscle:"Schultern",howto:"Band/Stab weit greifen. Arme gestreckt über Kopf und hinter Rücken. Bei Schmerz stoppen. 10–12 Wdh."},
+{name:"Hängen am Klimmzuggriff",detail:"Passiv + aktiv",time:"1 Min",sec:60,muscle:"Lat / Grip",howto:"<strong>Passiv (30 s):</strong> Entspannt hängen. <strong>Aktiv (30 s):</strong> Schulterblätter nach unten ziehen ohne Armbeugung."},
+{name:"Thoracic Foam Roll",detail:"Oberen Rücken",time:"2 Min",sec:120,muscle:"BWS",howto:"Rolle unter Schulterblätter. Hände hinter Kopf, langsam rollen. An festen Stellen 10–15 s. <strong>Nicht</strong> über LWS."},
+{name:"Hip 90/90 Stretch",detail:"Beide Seiten",time:"2 Min",sec:120,muscle:"Hüfte",howto:"Sitzend: Vorderes + hinteres Bein je 90° gebeugt. Oberkörper aufrecht. 30 s je Seite."},
+{name:"Leichte KH Rows",detail:"Aufwärmsatz",time:"2 Min",sec:120,muscle:"Oberer Rücken",howto:"Leichte KH (5–8 kg), 45° vorgebeugt. Beide zum Bauchnabel ziehen, Schulterblätter zusammen. 15–20 Wdh."},
+{name:"Wrist Circles",detail:"Handgelenke",time:"1 Min",sec:60,muscle:"Unterarme",howto:"Handgelenke kreisen (10× je Richtung). Faust ballen + öffnen (20×)."}],
+exercises:[
+{name:"Klimmzüge / Lat Pulldown",detail:"Weiter Griff, volle ROM",muscle:"Latissimus",howto:"Schulterblätter zuerst runter, dann Arme beugen. Kinn über Stange. <strong>Pulldown:</strong> Stange zur oberen Brust."},
+{name:"KH-Rudern einarmig",detail:"Bank als Stütze",muscle:"Oberer Rücken",howto:"Knie + Hand auf Bank. KH zum Hüftknochen ziehen, Ellbogen eng. Schulterblatt zusammenziehen, 1 s halten."},
+{name:"Kabelzug Face Pulls",detail:"Seil, Daumen nach außen",muscle:"Hint. Schulter",howto:"Seil auf Gesichtshöhe. Zum Gesicht ziehen, Enden auseinander. Hände neben Ohren, Ellbogen hoch. 2 s halten."},
+{name:"KH Bizeps-Curls",detail:"Abwechselnd, Supination",muscle:"Bizeps",howto:"KH seitlich, beim Hochführen Handgelenk nach außen drehen. Oberarm fixiert. 1 s hoch, Squeeze, 2 s runter."},
+{name:"Reverse Fly Kabelzug",detail:"Vorgebeugt",muscle:"Hint. Schulter",howto:"Zwei Kabel unten, Griffe über Kreuz. Vorgebeugt, Arme seitlich nach oben/hinten. Schulterblätter zusammen."},
+{name:"Hammer Curls",detail:"Neutral grip",muscle:"Bizeps / Unterarm",howto:"KH seitlich, Handflächen zum Körper. Ellbogen eng. Trainiert Brachialis + Brachioradialis."}]},
+{id:"C",label:"Tag C",focus:"Beine",rounds:3,work:45,pause:15,roundPause:60,warmupPause:10,
+warmup:[
+{name:"Fahrrad / Laufband Incline",detail:"Steigung",time:"5 Min",sec:300,muscle:"Cardio",howto:"Fahrrad: Widerstand mittel, 70–80 RPM. Laufband: 8–12 % Steigung, 4–5 km/h."},
+{name:"Banded Crab Walks",detail:"Band um Knie",time:"1 Min",sec:60,muscle:"Glutes",howto:"Mini-Band über Knie. Viertelhocke, 10 Schritte rechts, 10 links. Knie aktiv nach außen."},
+{name:"Ausfallschritte",detail:"Ohne Gewicht",time:"2 Min",sec:120,muscle:"Beine / Hüfte",howto:"Großer Schritt, hinteres Knie fast zum Boden, zurück. 8–10 je Seite."},
+{name:"Leg Swings",detail:"Frontal & lateral",time:"1 Min",sec:60,muscle:"Hüftflexoren",howto:"An Wand festhalten. Frontal: vor/zurück (10×). Lateral: seitlich (10×). Amplitude steigern."},
+{name:"Goblet Squat + Pause",detail:"3 s Pause unten",time:"2 Min",sec:120,muscle:"Quads / Glutes",howto:"Leichte KH vor Brust. Tiefe Kniebeuge, 3 s unten halten. 6–8 Wdh."},
+{name:"Sprunggelenk-Mobilisation",detail:"Knee-over-toe",time:"1 Min",sec:60,muscle:"Sprunggelenk",howto:"Fuß 10 cm von Wand. Knie zur Wand, Ferse bleibt am Boden. 10× je Seite."},
+{name:"Glute Bridges",detail:"Squeeze oben",time:"2 Min",sec:120,muscle:"Glutes",howto:"Rückenlage, Hüfte heben. Oben Glutes 2 s maximal anspannen. 15–20 Wdh."}],
+exercises:[
+{name:"LH Back Squat",detail:"Mittelweite Stellung",muscle:"Quads / Glutes",howto:"Stange auf Trapezius. Schulterbreit, Core anspannen, mindestens parallel. Brust hoch, explosiv aufstehen."},
+{name:"Rumänisches Kreuzheben",detail:"KH, Stretch betonen",muscle:"Hamstrings / Glutes",howto:"KH vor Körper. Hip Hinge: Hüfte zurück, Knie minimal gebeugt. KH eng entlang bis Hamstring-Stretch. Rücken gerade!"},
+{name:"Bulgarian Split Squats",detail:"Fuß erhöht",muscle:"Quads / Balance",howto:"Hinterer Fuß auf Bank. KH seitlich. Senkrecht runter. Näher = Quad; weiter = Glute."},
+{name:"Beinbeuger Maschine",detail:"Liegend oder sitzend",muscle:"Hamstrings",howto:"Volle ROM: ganz strecken, ganz beugen. 1 s Squeeze oben, 3 s exzentrisch."},
+{name:"Wadenheben stehend",detail:"Maschine oder Stufe",muscle:"Waden",howto:"Fußballen auf Kante. Hoch (1 s), Fersen unter Niveau (Stretch). 2 s hoch, 1 s halten, 3 s runter."},
+{name:"Kettlebell Swing",detail:"Hip Hinge, explosiv",muscle:"Post. Chain",howto:"KB zwischen Beinen, explosiver Hip Snap. Arme passiv, Kraft aus Hüfte. KB bis Brusthöhe."}]},
+{id:"D",label:"Tag D",focus:"Ganzkörper",rounds:3,work:45,pause:15,roundPause:60,warmupPause:10,
+warmup:[
+{name:"Ruderergometer",detail:"20 SPM",time:"5 Min",sec:300,muscle:"Cardio",howto:"20 Schläge/Min, gleichmäßig. Beine → Oberkörper → Arme."},
+{name:"World's Greatest Stretch",detail:"Beide Seiten",time:"2 Min",sec:120,muscle:"Ganzkörper",howto:"Ausfallschritt, Ellbogen zum vorderen Fuß, Arm zur Decke drehen. 5 s halten, 4× je Seite."},
+{name:"Banded Pull-Aparts",detail:"Schulterblätter",time:"1 Min",sec:60,muscle:"Oberer Rücken",howto:"Band auf Schulterhöhe auseinanderziehen. 15–20 Wdh."},
+{name:"Bodyweight Squats",detail:"Tempo 3-1-1",time:"2 Min",sec:120,muscle:"Beine",howto:"3 s runter, 1 s Pause unten, 1 s hoch. 8–10 Wdh."},
+{name:"Arm Circles + Scap Push-Ups",detail:"Schultern",time:"2 Min",sec:120,muscle:"Schultern",howto:"<strong>Arm Circles:</strong> Klein → groß (20 s je Richtung).<br><strong>Scap Push-Ups:</strong> Arme gestreckt, nur Schulterblätter. 10–12 Wdh."},
+{name:"Dead Bug",detail:"Core aktivieren",time:"1 Min",sec:60,muscle:"Core",howto:"Rückenlage, Arme hoch, Knie 90°. Gegengleich Arm/Bein strecken. Unterer Rücken fest am Boden!"},
+{name:"Ankle & Wrist Mobility",detail:"Kreise",time:"1 Min",sec:60,muscle:"Gelenke",howto:"Fußgelenke + Handgelenke kreisen (10× je Richtung)."}],
+exercises:[
+{name:"KH Thruster",detail:"Front Squat → Press",muscle:"Ganzkörper",howto:"KH auf Schulterhöhe. Tiefe Kniebeuge, explosiv → KH über Kopf. Fließend, kein Stopp."},
+{name:"LH Bent-Over Row",detail:"Proniert, Brust raus",muscle:"Rücken",howto:"Schulterbreiter Obergriff, 45° vorgebeugt. Stange zum unteren Brustbein. Kein Schwung."},
+{name:"Ausfallschritte mit KH",detail:"Walking / alternierend",muscle:"Beine",howto:"KH seitlich, großer Schritt. Hinteres Knie fast zum Boden. Oberkörper aufrecht."},
+{name:"Push-Up → Renegade Row",detail:"Liegestütz + Row",muscle:"Brust/Rücken/Core",howto:"Auf zwei KH: Push-Up → Row links → Row rechts. Füße breit. <strong>Core verhindert Rotation.</strong>"},
+{name:"Kabelzug Holzhacker",detail:"Diagonal",muscle:"Core / Rotation",howto:"Seitlich zum Kabelzug. Griff beidhändig, diagonale Bewegung. Kraft aus Rumpfrotation. 8–10× je Seite."},
+{name:"TRX Plank / Body Saw",detail:"Instabil",muscle:"Core",howto:"Füße in TRX, Unterarm-Stütz. <strong>Body Saw:</strong> Körper langsam vor/zurück. Kleine Bewegung, max. Spannung."}]}
+];
+
+// ═══════════ ENGINE ═══════════
+const SVG={CX:100,CY:100,R:82,STROKE_WIDTH:16,GAP_DEG:2.5,get CIRC(){return 2*Math.PI*this.R;}};
+const PHASE_COLORS={work:'var(--accent-work)',pause:'var(--accent-pause)',roundPause:'var(--accent-round)',warmup:'var(--accent-warmup)'};
+const PHASE_BG={work:'var(--bg-work)',pause:'var(--bg-pause)',roundPause:'var(--bg-round)',warmup:'var(--bg-warmup)'};
+const FREQ={low:330,mid:440,high:660,higher:880,highest:1100};
+const BEEP={warningWork:FREQ.high,warningPause:FREQ.mid,phaseEnd:FREQ.mid,stationStart:FREQ.higher,roundEnd:FREQ.low,roundStart1:FREQ.higher,roundStart2:FREQ.highest,skip:FREQ.high,skipBack:FREQ.mid,finish1:FREQ.high,finish2:FREQ.higher,finish3:FREQ.highest};
+const TICK_MS=250,WARN_THR=3;
+
+const cfg={rounds:1,stations:6,roundPause:60};
+const limits={rounds:[1,20],stations:[1,50],roundPause:[5,300]};
+// Per-station parallel arrays
+let stationNames=[];
+let stationWork=[];   // seconds per station
+let stationPause=[];  // pause after each station (last station's pause is ignored)
+let stationHowtos=[];
+let stationIsWarmup=[];
+
+const defaultWork=45,defaultPause=15;
+
+const state={timer:null,isPaused:false,phase:'work',round:1,station:1,phaseStartTime:null,phaseDuration:0,currentSec:0,exerciseStartTime:null,pauseStartTime:null,segs:[],_lastBeepSec:null,cfgSnapshot:null,snapWork:null,snapPause:null};
+let audioCtx=null;
+
+const DOM={};
+function cacheDOM(){
+  DOM.countdown=document.getElementById('countdown');DOM.roundDisplay=document.getElementById('round-display');
+  DOM.stationDisplay=document.getElementById('station-display');DOM.phaseLabel=document.getElementById('phase-label');
+  DOM.pauseBtn=document.getElementById('pause-btn');DOM.timerPhaseBadge=document.getElementById('timer-phase-badge');
+  DOM.totalTime=document.getElementById('total-time-display');DOM.confirmModal=document.getElementById('confirm-modal');
+  DOM.doneRounds=document.getElementById('done-rounds');DOM.doneStations=document.getElementById('done-stations');
+  DOM.doneTime=document.getElementById('done-time');DOM.screens=Array.from(document.querySelectorAll('.screen'));
+  DOM.timerSvg=document.getElementById('timer-svg');DOM.presetScroll=document.getElementById('preset-scroll');
+  DOM.stationInputs=document.getElementById('station-inputs');DOM.saveModal=document.getElementById('save-modal');
+  DOM.presetNameInput=document.getElementById('preset-name-input');
+  DOM.configTotalValue=document.getElementById('config-total-value');DOM.timerScreen=document.getElementById('timer-screen');
+  DOM.woDayTabs=document.getElementById('wo-day-tabs');DOM.woContent=document.getElementById('wo-content');
+  DOM.timerHowto=document.getElementById('timer-howto-text');
+}
+
+window.addEventListener('DOMContentLoaded',()=>{cacheDOM();bindEvents();renderStationInputs();renderPresets();calcEstimatedTime();});
+
+function bindEvents(){
+  document.getElementById('info-btn').addEventListener('click',()=>showScreen('info-screen'));
+  document.getElementById('browse-workouts-btn').addEventListener('click',()=>{renderWorkoutScreen();showScreen('workout-screen');});
+  document.getElementById('save-preset-btn').addEventListener('click',openSaveModal);
+  document.getElementById('start-btn').addEventListener('click',startExercise);
+  DOM.saveModal.addEventListener('click',e=>{if(e.target===DOM.saveModal)closeSaveModal();});
+  document.getElementById('save-cancel-btn').addEventListener('click',closeSaveModal);
+  document.getElementById('save-confirm-btn').addEventListener('click',savePreset);
+  document.querySelectorAll('.stepper').forEach(s=>{const k=s.dataset.cfg,step=parseInt(s.dataset.step||'1',10);s.querySelector('.stepper-dec').addEventListener('click',()=>changeCfg(k,-step));s.querySelector('.stepper-inc').addEventListener('click',()=>changeCfg(k,step));});
+  document.getElementById('skip-back-btn').addEventListener('click',skipBack);
+  document.getElementById('skip-fwd-btn').addEventListener('click',skipForward);
+  DOM.pauseBtn.addEventListener('click',togglePause);
+  document.getElementById('stop-btn').addEventListener('click',openConfirmModal);
+  DOM.confirmModal.addEventListener('click',e=>{if(e.target===DOM.confirmModal)dismissConfirmModal();});
+  document.getElementById('confirm-cancel-btn').addEventListener('click',dismissConfirmModal);
+  document.getElementById('confirm-stop-btn').addEventListener('click',confirmStop);
+  document.getElementById('again-btn').addEventListener('click',resetToConfig);
+  document.getElementById('info-back-btn').addEventListener('click',()=>showScreen('config-screen'));
+  document.getElementById('wo-back-btn').addEventListener('click',()=>showScreen('config-screen'));
+}
+
+// ── Helpers ──
+function getAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function beep(freq=880,dur=0.12,vol=0.5){try{const ctx=getAudio(),o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=freq;o.type='sine';g.gain.setValueAtTime(vol,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur);o.start(ctx.currentTime);o.stop(ctx.currentTime+dur);}catch(e){}}
+function fmt(s){const m=Math.floor(s/60),sec=s%60;return`${m}:${sec<10?'0':''}${sec}`;}
+function clamp(v,mn,mx){return Math.min(mx,Math.max(mn,v));}
+
+// ── Config ──
+function changeCfg(key,delta){const[mn,mx]=limits[key];cfg[key]=clamp(cfg[key]+delta,mn,mx);document.getElementById('val-'+key).textContent=cfg[key];if(key==='stations')renderStationInputs();calcEstimatedTime();}
+
+function changeStationTime(idx,field,delta){
+  const arr=field==='work'?stationWork:stationPause;
+  arr[idx]=clamp(arr[idx]+delta,5,600);
+  const el=document.getElementById(`st-${field}-${idx}`);
+  if(el)el.textContent=arr[idx];
+  calcEstimatedTime();
+}
+
+function renderStationInputs(){
+  const c=DOM.stationInputs;
+  const oldNames=stationNames.slice(),oldWork=stationWork.slice(),oldPause=stationPause.slice(),oldHowto=stationHowtos.slice(),oldWarm=stationIsWarmup.slice();
+  stationNames=[];stationWork=[];stationPause=[];stationHowtos=[];stationIsWarmup=[];
+  c.innerHTML='';
+  for(let i=0;i<cfg.stations;i++){
+    stationNames.push(oldNames[i]||'');
+    stationWork.push(oldWork[i]||defaultWork);
+    stationPause.push(oldPause[i]||defaultPause);
+    stationHowtos.push(oldHowto[i]||'');
+    stationIsWarmup.push(oldWarm[i]||false);
+    const isW=stationIsWarmup[i];
+    const r=document.createElement('div');r.className='station-row';
+    r.innerHTML=`
+      <span class="station-num">${i+1}</span>
+      ${isW?'<span class="warmup-tag">W</span>':''}
+      <input class="station-name-input" type="text" placeholder="Station ${i+1}" value="${esc(stationNames[i])}" maxlength="30" data-idx="${i}">
+      <div class="station-time-group">
+        <button class="station-time-btn" onclick="changeStationTime(${i},'work',-5)">−</button>
+        <span class="station-time-val work-val" id="st-work-${i}">${stationWork[i]}</span>
+        <button class="station-time-btn" onclick="changeStationTime(${i},'work',5)">+</button>
+        <span class="station-time-sep">/</span>
+        <button class="station-time-btn" onclick="changeStationTime(${i},'pause',-5)">−</button>
+        <span class="station-time-val pause-val" id="st-pause-${i}">${stationPause[i]}</span>
+        <button class="station-time-btn" onclick="changeStationTime(${i},'pause',5)">+</button>
+      </div>`;
+    const inp=r.querySelector('input');
+    inp.addEventListener('input',()=>{stationNames[parseInt(inp.dataset.idx)]=inp.value;});
+    c.appendChild(r);
+  }
+}
+function esc(s){return s.replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+
+function calcEstimatedTime(){
+  if(!DOM.configTotalValue)return;
+  let total=0;
+  for(let r=0;r<cfg.rounds;r++){
+    for(let s=0;s<cfg.stations;s++){
+      total+=(stationWork[s]||defaultWork);
+      if(s<cfg.stations-1)total+=(stationPause[s]||defaultPause);
+    }
+    if(r<cfg.rounds-1)total+=cfg.roundPause;
+  }
+  DOM.configTotalValue.textContent=fmt(total);
+}
+
+// ── Presets ──
+function loadPresetsFromStorage(){try{return JSON.parse(localStorage.getItem('ryng_presets_v2')||'[]');}catch(e){return[];}}
+function savePresetsToStorage(p){localStorage.setItem('ryng_presets_v2',JSON.stringify(p));}
+function renderPresets(){const presets=loadPresetsFromStorage(),scroll=DOM.presetScroll;scroll.innerHTML='';if(!presets.length){scroll.innerHTML='<div style="font-size:13px;color:var(--text-dim);padding:8px 0;white-space:nowrap">Keine Presets gespeichert</div>';return;}presets.forEach((p,i)=>{const chip=document.createElement('div');chip.className='preset-chip';chip.appendChild(document.createTextNode(p.name));const del=document.createElement('span');del.className='preset-chip-del';del.textContent='✕';del.addEventListener('click',e=>{e.stopPropagation();if(confirm('Preset löschen?')){const ps=loadPresetsFromStorage();ps.splice(i,1);savePresetsToStorage(ps);renderPresets();}});chip.appendChild(del);chip.addEventListener('click',()=>loadPreset(i));scroll.appendChild(chip);});}
+function openSaveModal(){DOM.presetNameInput.value='';DOM.saveModal.classList.add('open');setTimeout(()=>DOM.presetNameInput.focus(),100);}
+function closeSaveModal(){DOM.saveModal.classList.remove('open');}
+function savePreset(){const name=DOM.presetNameInput.value.trim();if(!name)return;const p=loadPresetsFromStorage();p.push({name,cfg:{...cfg},stationNames:[...stationNames],stationWork:[...stationWork],stationPause:[...stationPause],stationHowtos:[...stationHowtos],stationIsWarmup:[...stationIsWarmup]});savePresetsToStorage(p);renderPresets();closeSaveModal();}
+function loadPreset(index){const p=loadPresetsFromStorage()[index];if(!p)return;Object.assign(cfg,p.cfg);['rounds','stations','roundPause'].forEach(k=>{const el=document.getElementById('val-'+k);if(el)el.textContent=cfg[k];});stationNames=[...(p.stationNames||[])];stationWork=[...(p.stationWork||[])];stationPause=[...(p.stationPause||[])];stationHowtos=[...(p.stationHowtos||[])];stationIsWarmup=[...(p.stationIsWarmup||[])];renderStationInputs();calcEstimatedTime();}
+
+// ── SVG Circle ──
+function buildCircleSVG(){
+  const svg=DOM.timerSvg;svg.innerHTML='';
+  const bg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  bg.setAttribute('cx',SVG.CX);bg.setAttribute('cy',SVG.CY);bg.setAttribute('r',SVG.R);bg.setAttribute('fill','none');bg.setAttribute('stroke','var(--surface2)');bg.setAttribute('stroke-width',SVG.STROKE_WIDTH);svg.appendChild(bg);
+  const segs=[];
+  const sw=state.snapWork,sp=state.snapPause,n=state.cfgSnapshot.stations;
+  for(let s=0;s<n;s++){
+    const isW=stationIsWarmup[s];
+    segs.push({type:isW?'warmup':'work',dur:sw[s]});
+    if(s<n-1)segs.push({type:'pause',dur:sp[s]});
+  }
+  const roundDur=segs.reduce((a,s)=>a+s.dur,0),totalDeg=360-segs.length*SVG.GAP_DEG;
+  state.segs=[];let angle=-90;
+  segs.forEach(seg=>{
+    const segDeg=Math.max(1,(seg.dur/roundDur)*totalDeg),start=angle,end=angle+segDeg;
+    const col=PHASE_COLORS[seg.type]||PHASE_COLORS.work;
+    const bgP=document.createElementNS('http://www.w3.org/2000/svg','path');
+    bgP.setAttribute('fill','none');bgP.setAttribute('stroke',col);bgP.setAttribute('stroke-width',SVG.STROKE_WIDTH);bgP.setAttribute('stroke-linecap','butt');bgP.style.opacity='0.2';bgP.setAttribute('d',arcPath(start,end));svg.appendChild(bgP);
+    const fgP=document.createElementNS('http://www.w3.org/2000/svg','path');
+    fgP.setAttribute('fill','none');fgP.setAttribute('stroke',col);fgP.setAttribute('stroke-width',SVG.STROKE_WIDTH);fgP.setAttribute('stroke-linecap','butt');fgP.style.opacity='0';fgP.setAttribute('d',arcPathCCW(start,end));fgP.setAttribute('pathLength','1');fgP.style.strokeDasharray=`1 ${SVG.CIRC}`;fgP.style.strokeDashoffset='0';svg.appendChild(fgP);
+    state.segs.push({...seg,bg:bgP,fg:fgP});angle=end+SVG.GAP_DEG;
+  });
+}
+function arcPath(s,e){const{CX,CY,R}=SVG,sr=s*Math.PI/180,er=e*Math.PI/180;return`M ${CX+R*Math.cos(sr)} ${CY+R*Math.sin(sr)} A ${R} ${R} 0 ${e-s>180?1:0} 1 ${CX+R*Math.cos(er)} ${CY+R*Math.sin(er)}`;}
+function arcPathCCW(s,e){const{CX,CY,R}=SVG,sr=s*Math.PI/180,er=e*Math.PI/180;return`M ${CX+R*Math.cos(er)} ${CY+R*Math.sin(er)} A ${R} ${R} 0 ${e-s>180?1:0} 0 ${CX+R*Math.cos(sr)} ${CY+R*Math.sin(sr)}`;}
+function updateCircle(){const{phase,station,currentSec,segs}=state;const activeIdx=(phase==='work'||phase==='warmup')?(station-1)*2:(station-1)*2+1;const elapsed=1-(currentSec/state.phaseDuration);segs.forEach(({bg,fg},idx)=>{if(phase==='roundPause'){bg.style.opacity='0.2';fg.style.opacity='0';}else if(idx<activeIdx){bg.style.opacity='0.6';fg.style.opacity='0';}else if(idx===activeIdx){bg.style.opacity='0.2';fg.style.opacity='1';fg.style.strokeDashoffset=elapsed.toFixed(4);fg.style.transition='stroke-dashoffset 0.9s linear, opacity 0.3s ease';}else{bg.style.opacity='0.2';fg.style.opacity='0';}});}
+
+// ── Timer Core ──
+function startExercise(){
+  if(state.timer)return;try{getAudio();}catch(e){}
+  state.cfgSnapshot=Object.freeze({...cfg});
+  state.snapWork=[...stationWork];state.snapPause=[...stationPause];
+  state.round=1;state.station=1;state.phase=stationIsWarmup[0]?'warmup':'work';state.isPaused=false;state.exerciseStartTime=Date.now();state.pauseStartTime=null;
+  if(DOM.totalTime)DOM.totalTime.textContent='0:00';
+  startPhase(state.phase);buildCircleSVG();showScreen('timer-screen');updateDisplay();updateCircle();requestWakeLock();
+  state.timer=setInterval(tick,TICK_MS);
+}
+function durationForCurrentPhase(){
+  const s=state.station-1;
+  if(state.phase==='work'||state.phase==='warmup')return state.snapWork[s]||defaultWork;
+  if(state.phase==='pause')return state.snapPause[s]||defaultPause;
+  return state.cfgSnapshot.roundPause;
+}
+function startPhase(phase){state.phase=phase;state.phaseDuration=durationForCurrentPhase();state.phaseStartTime=Date.now();state.currentSec=state.phaseDuration;state._lastBeepSec=null;}
+function tick(){if(state.isPaused)return;try{const elapsed=(Date.now()-state.phaseStartTime)/1000,remaining=Math.ceil(state.phaseDuration-elapsed);state.currentSec=Math.max(0,remaining);if(state.currentSec<=WARN_THR&&state.currentSec>0){DOM.countdown.classList.add('blink');if(state.currentSec!==state._lastBeepSec){state._lastBeepSec=state.currentSec;beep((state.phase==='work'||state.phase==='warmup')?BEEP.warningWork:BEEP.warningPause,0.1,0.4);}}else{DOM.countdown.classList.remove('blink');}if(state.currentSec<=0){DOM.countdown.classList.remove('blink');advance();}else{sr(updateDisplay);sr(updateCircle);}sr(updateElapsed);}catch(e){console.error("tick:",e);}}
+
+function transition(action,payload){const c=state.cfgSnapshot;switch(action){case'nextStation':state.station++;break;case'nextRound':state.round++;state.station=1;break;case'prevStation':state.station--;break;case'prevRound':state.round--;state.station=c.stations;break;case'setStation':state.station=payload;break;case'pause':state.isPaused=true;state.pauseStartTime=Date.now();break;case'resume':state.isPaused=false;const pm=Date.now()-state.pauseStartTime;state.phaseStartTime+=pm;state.exerciseStartTime+=pm;state.pauseStartTime=null;break;}}
+function workPhase(){return stationIsWarmup[state.station-1]?'warmup':'work';}
+function advance(){const c=state.cfgSnapshot;if(state.phase==='work'||state.phase==='warmup'){if(state.station<c.stations){startPhase('pause');beep(BEEP.phaseEnd,0.2,0.5);}else if(state.round<c.rounds){startPhase('roundPause');beep(BEEP.roundEnd,0.4,0.6);}else{finishExercise();return;}}else if(state.phase==='pause'){transition('nextStation');startPhase(workPhase());beep(BEEP.stationStart,0.15,0.5);}else if(state.phase==='roundPause'){transition('nextRound');startPhase(workPhase());resetCircle();beep(BEEP.roundStart1,0.15);setTimeout(()=>beep(BEEP.roundStart2,0.25),150);}sr(updateDisplay);sr(updateCircle);}
+function resetCircle(){state.segs.forEach(({bg,fg})=>{bg.style.opacity='0.2';fg.style.opacity='0';fg.style.strokeDashoffset='0';});}
+function skipForward(){if(state.isPaused)return;beep(BEEP.skip,0.08,0.3);state.currentSec=0;advance();}
+function skipBack(){if(state.isPaused)return;beep(BEEP.skipBack,0.08,0.3);if(state.currentSec>=(state.phaseDuration-2)){if(state.phase==='pause'){startPhase(workPhase());}else if(state.phase==='work'||state.phase==='warmup'){if(state.station>1){transition('prevStation');startPhase('pause');}else if(state.round>1){transition('prevRound');startPhase(workPhase());resetCircle();}else{startPhase(workPhase());}}else if(state.phase==='roundPause'){transition('setStation',state.cfgSnapshot.stations);startPhase(workPhase());}}else{startPhase(state.phase);}sr(updateDisplay);sr(updateCircle);}
+function sr(fn){try{fn();}catch(e){console.error('Ryng:',e);}}
+
+function updateDisplay(){
+  const{phase,round,station,currentSec}=state,c=state.cfgSnapshot;
+  DOM.countdown.textContent=currentSec;
+  const isWarm=phase==='warmup';
+  const phaseColor=isWarm?PHASE_COLORS.warmup:PHASE_COLORS[phase];
+  DOM.countdown.style.color=phaseColor;
+  DOM.roundDisplay.textContent=`${round} / ${c.rounds}`;
+  DOM.stationDisplay.textContent=phase==='roundPause'?`— / ${c.stations}`:`${station} / ${c.stations}`;
+  const stIsWarm=stationIsWarmup[station-1];
+  if(stationIsWarmup.some(Boolean)){DOM.timerPhaseBadge.innerHTML=`<div class="warmup-badge ${stIsWarm?'is-warmup':'is-strength'}" style="text-align:center">${stIsWarm?'AUFWÄRMEN':'KRAFTZIRKEL'}</div>`;}else{DOM.timerPhaseBadge.innerHTML='';}
+  if(phase==='work'||phase==='warmup'){DOM.phaseLabel.textContent=(stationNames[station-1]||'').trim()||'AUSFÜHRUNG';DOM.phaseLabel.style.color=phaseColor;}
+  else if(phase==='pause'){const ni=Math.min(station,c.stations-1);DOM.phaseLabel.textContent=(stationNames[ni]||'').trim()||'PAUSE';DOM.phaseLabel.style.color=PHASE_COLORS.pause;}
+  else{DOM.phaseLabel.textContent='RUNDENPAUSE';DOM.phaseLabel.style.color=PHASE_COLORS.roundPause;}
+  if(DOM.timerScreen)DOM.timerScreen.style.backgroundColor=isWarm?PHASE_BG.warmup:PHASE_BG[phase];
+  // Howto
+  if(phase==='work'||phase==='warmup'){DOM.timerHowto.innerHTML=stationHowtos[station-1]||'';DOM.timerHowto.scrollTop=0;}
+  else if(phase==='pause'){const ni=Math.min(station,c.stations-1);const ht=stationHowtos[ni]||'';DOM.timerHowto.innerHTML=ht?'<strong style="color:var(--accent-pause)">Nächste:</strong> '+ht:'';DOM.timerHowto.scrollTop=0;}
+  else{DOM.timerHowto.innerHTML='';}
+}
+function updateElapsed(){if(!DOM.totalTime||!state.exerciseStartTime)return;DOM.totalTime.textContent=fmt(Math.floor((Date.now()-state.exerciseStartTime)/1000));}
+
+let wakeLock=null;
+async function requestWakeLock(){try{if('wakeLock' in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(e){}}
+function releaseWakeLock(){if(wakeLock){wakeLock.release();wakeLock=null;}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.timer&&!state.isPaused)requestWakeLock();});
+function updatePauseBtnState(){const p=state.isPaused;DOM.pauseBtn.querySelector('.pause-icon').style.display=p?'none':'';DOM.pauseBtn.querySelector('.play-icon-btn').style.display=p?'':'none';DOM.pauseBtn.querySelector('.pause-btn-text').textContent=p?'FORTSETZEN':'PAUSE';}
+function openConfirmModal(){transition('pause');updatePauseBtnState();DOM.confirmModal.classList.add('open');}
+function dismissConfirmModal(){DOM.confirmModal.classList.remove('open');transition('resume');updatePauseBtnState();}
+function confirmStop(){DOM.confirmModal.classList.remove('open');releaseWakeLock();clearInterval(state.timer);state.timer=null;resetToConfig();}
+function togglePause(){if(state.isPaused)transition('resume');else transition('pause');updatePauseBtnState();}
+function finishExercise(){clearInterval(state.timer);state.timer=null;const elapsedSec=Math.round((Date.now()-state.exerciseStartTime)/1000),c=state.cfgSnapshot;DOM.doneRounds.textContent=c.rounds;DOM.doneStations.textContent=c.rounds*c.stations;DOM.doneTime.textContent=fmt(elapsedSec);releaseWakeLock();beep(BEEP.finish1,0.15);setTimeout(()=>beep(BEEP.finish2,0.15),200);setTimeout(()=>beep(BEEP.finish3,0.3),400);showScreen('done-screen');}
+function resetToConfig(){if(state.timer){clearInterval(state.timer);state.timer=null;}state.cfgSnapshot=null;showScreen('config-screen');}
+const screenHooks={'timer-screen':{onLeave(){releaseWakeLock();}},'config-screen':{onEnter(){if(DOM.totalTime)DOM.totalTime.textContent='—';}}};
+function showScreen(id){const cur=DOM.screens.find(s=>s.classList.contains('active'));if(cur&&screenHooks[cur.id]?.onLeave)screenHooks[cur.id].onLeave();DOM.screens.forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');if(screenHooks[id]?.onEnter)screenHooks[id].onEnter();}
+
+// ═══════════ WORKOUT BROWSER ═══════════
+let woDay=0;const woOpenCards=new Set();
+const CHV='<svg class="wo-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+function toggleWoCard(id){if(woOpenCards.has(id))woOpenCards.delete(id);else woOpenCards.add(id);const el=document.getElementById(id);if(el)el.classList.toggle('open');}
+
+function loadWorkoutToTimer(dayIdx){
+  const wo=WORKOUTS[dayIdx];
+  const flat=[];
+  wo.warmup.forEach(w=>flat.push({name:w.name,howto:w.howto,work:w.sec,pause:wo.warmupPause||10,isWarmup:true}));
+  for(let r=0;r<wo.rounds;r++){
+    wo.exercises.forEach(e=>flat.push({name:e.name,howto:e.howto,work:wo.work,pause:wo.pause,isWarmup:false}));
+  }
+  cfg.rounds=1;cfg.stations=flat.length;cfg.roundPause=60;
+  ['rounds','stations','roundPause'].forEach(k=>{document.getElementById('val-'+k).textContent=cfg[k];});
+  stationNames=flat.map(s=>s.name);
+  stationWork=flat.map(s=>s.work);
+  stationPause=flat.map(s=>s.pause);
+  stationHowtos=flat.map(s=>s.howto);
+  stationIsWarmup=flat.map(s=>s.isWarmup);
+  renderStationInputs();calcEstimatedTime();showScreen('config-screen');
+}
+
+function renderWorkoutScreen(){
+  const wo=WORKOUTS[woDay];
+  DOM.woDayTabs.innerHTML=WORKOUTS.map((d,i)=>`<button class="wo-day-tab ${i===woDay?'active':''}" onclick="woDay=${i};woOpenCards.clear();renderWorkoutScreen();"><span class="dtl">${d.label}</span><span class="dts">${d.focus}</span></button>`).join('');
+  let h='';
+  h+=`<div class="wo-phase-label"><div class="wo-phase-dot warmup"></div><h3>Aufwärmen & Mobility</h3><span class="wo-phase-time">≈ 14 MIN</span></div><div class="wo-list">`;
+  wo.warmup.forEach((ex,i)=>{const cid=`ww-${woDay}-${i}`,o=woOpenCards.has(cid);h+=`<div class="wo-card ${o?'open':''}" id="${cid}"><div class="wo-card-header" onclick="toggleWoCard('${cid}')"><div class="wo-card-num">${i+1}</div><div class="wo-card-info"><div class="wo-card-name">${ex.name}</div><div class="wo-card-detail">${ex.detail}</div><span class="wo-card-muscle">${ex.muscle}</span></div><div class="wo-card-right"><span class="wo-card-time">${ex.time}</span>${CHV}</div></div><div class="wo-card-desc"><div class="wo-card-desc-inner">${ex.howto}</div></div></div>`;});
+  h+=`</div><div class="wo-phase-label"><div class="wo-phase-dot strength"></div><h3>Kraftzirkel</h3><span class="wo-phase-time">≈ 30 MIN · ${wo.rounds}×${wo.exercises.length}</span></div><div class="wo-list">`;
+  wo.exercises.forEach((ex,i)=>{const cid=`ws-${woDay}-${i}`,o=woOpenCards.has(cid);h+=`<div class="wo-card ${o?'open':''}" id="${cid}"><div class="wo-card-header" onclick="toggleWoCard('${cid}')"><div class="wo-card-num">${i+1}</div><div class="wo-card-info"><div class="wo-card-name">${ex.name}</div><div class="wo-card-detail">${ex.detail}</div><span class="wo-card-muscle">${ex.muscle}</span></div><div class="wo-card-right"><span class="wo-card-time">${wo.work}S/${wo.pause}S</span>${CHV}</div></div><div class="wo-card-desc"><div class="wo-card-desc-inner">${ex.howto}</div></div></div>`;});
+  h+=`<div class="wo-round-info">${wo.rounds} Runden · ${wo.roundPause} s Rundenpause</div></div>`;
+  h+=`<button class="wo-load-btn" onclick="loadWorkoutToTimer(${woDay})"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>WORKOUT LADEN</button>`;
+  h+=`<div class="wo-notes"><h4>Hinweise</h4><p>Gewicht so wählen, dass die letzten 10 s fordernd sind. Tage rotieren: A → B → C → D. An R1-Tagen kein zusätzliches Training nötig.</p></div>`;
+  DOM.woContent.innerHTML=h;
+}
+</script>
+</body>
+</html>
